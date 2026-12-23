@@ -253,3 +253,71 @@ def test_name_in_der_seitenleiste_wird_nicht_abgeschnitten(qtbot):
     qtbot.wait(50)
     marke = f.findChild(QLabel, "marke")
     assert marke.text() == "Visual Death\nDB Studio" and marke.width() >= marke.sizeHint().width()
+
+
+def test_zwei_fenster_sperren_und_nicht_ueberschreiben(qtbot, fenster, monkeypatch):
+    from dbstudio.ui.fenster import Hauptfenster
+    zweites = Hauptfenster()
+    qtbot.addWidget(zweites)
+    zweites.v = fenster.v
+    for f in (fenster, zweites):
+        _verbinden(qtbot, f)
+        f.explorer.oeffnen("main", "artikel")
+        qtbot.waitUntil(lambda: f.explorer.modell.rowCount() == 200 and f.explorer.mitarbeit._bereit(), timeout=15000)
+    a, b = fenster.explorer, zweites.explorer
+
+    assert a.modell.setData(a.modell.index(0, 1), "von A")
+    b.mitarbeit.tick()
+    qtbot.waitUntil(lambda: b.modell.gesperrt, timeout=15000)
+    assert "gesperrt" in b.mitarbeit.text()
+    assert not b.modell.setData(b.modell.index(0, 1), "von B")
+    assert not b.k_neu.isEnabled()
+
+    a._uebernehmen()                                  # fertig: B wird frei und sieht den neuen Stand
+    qtbot.waitUntil(lambda: not a.modell.geaendert, timeout=15000)
+    b.mitarbeit.tick()
+    qtbot.waitUntil(lambda: not b.modell.gesperrt and b.modell.wert(0, 1) == "von A", timeout=15000)
+
+    # an der Sperre vorbei geändert (SQL-Editor, psql): beim Speichern wird nichts überschrieben
+    assert b.modell.setData(b.modell.index(0, 1), "von B")
+    zweites.t.abfrage("UPDATE artikel SET name = 'dazwischen' WHERE id = 1")
+    meldungen = []
+    monkeypatch.setattr(seite_explorer, "rueckfrage", lambda e, titel, text, ja="": meldungen.append(text) or False)
+    b._uebernehmen()
+    qtbot.waitUntil(lambda: bool(meldungen), timeout=15000)
+    assert "nichts überschrieben" in meldungen[0]
+    assert zweites.t.abfrage("SELECT name FROM artikel WHERE id = 1").zeilen[0][0] == "dazwischen"
+    assert b.modell.geaendert
+    b._verwerfen()
+    for f in (fenster, zweites):
+        f.explorer.mitarbeit.beenden()
+    arbeiter.warte_alle(5000)
+    zweites.t.schliessen()
+
+
+def test_seitenleiste_karte_oben_logo_unten(qtbot):
+    """Programmkarte (Symbol + Name) steht oben, das Päffgen-Logo unten in der Seitenleiste."""
+    from PySide6.QtWidgets import QFrame, QLabel
+
+    from dbstudio.ui.fenster import Hauptfenster
+
+    f = Hauptfenster()
+    qtbot.addWidget(f)
+    f.show()
+    qtbot.wait(50)
+    karte = f.findChild(QFrame, "prog")
+    assert karte is not None and not karte.findChildren(QLabel)[0].pixmap().isNull()
+    assert f.fuss_logo.pixmap() is not None and not f.fuss_logo.pixmap().isNull()
+    assert karte.mapTo(f, karte.rect().topLeft()).y() < f.nav["verbindungen"].mapTo(f, f.nav["verbindungen"].rect().topLeft()).y()
+    assert f.fuss_logo.mapTo(f, f.fuss_logo.rect().topLeft()).y() > f.nav["einstellungen"].mapTo(f, f.nav["einstellungen"].rect().topLeft()).y()
+
+
+def test_programmsymbol_ist_neu():
+    """Datenbank-Symbol mit SQL-Eingabe (SVG + PNG, 256 px), auch fürs Windows-Paket."""
+    from pathlib import Path
+
+    from PIL import Image
+    w = Path(__file__).parent.parent
+    assert (w / "dbstudio/icon.svg").read_text().lstrip().startswith("<svg")
+    assert Image.open(w / "dbstudio/icon.png").size == (256, 256)
+    assert Image.open(w / "packaging/windows/visual-death-db-studio.ico").size[0] == 256

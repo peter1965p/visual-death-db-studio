@@ -71,18 +71,7 @@ class Hauptfenster(QMainWindow):
         v = QVBoxLayout(s)
         v.setContentsMargins(12, 16, 12, 14)
         v.setSpacing(2)
-        kopf = QHBoxLayout()
-        logo = QLabel()
-        logo.setPixmap(QPixmap(str(theme.BILDER / "logo-128.png")).scaled(38, 38, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        kopf.addWidget(logo)
-        namen = QVBoxLayout()
-        namen.setSpacing(0)
-        t = label("Visual Death\nDB Studio", "marke")
-        namen.addWidget(t)
-        namen.addWidget(label("Päffgen IT · Daten mit KI", "sidebarUnter"))
-        kopf.addLayout(namen)
-        kopf.addStretch(1)
-        v.addLayout(kopf)
+        v.addWidget(self._programmkopf())
         v.addSpacing(10)
         self.nav_gruppe = QButtonGroup(self)
         self.nav_gruppe.setExclusive(True)
@@ -113,6 +102,9 @@ class Hauptfenster(QMainWindow):
         self.k_trennen.hide()
         av.addWidget(self.k_trennen)
         v.addWidget(self.aktiv_box)
+        self.fuss_logo = QLabel()
+        self.fuss_logo.setAlignment(Qt.AlignHCenter)
+        v.addWidget(self.fuss_logo)
         self.k_thema = QPushButton()
         self.k_thema.setObjectName("themaKnopf")
         self.k_thema.clicked.connect(self._thema_wechseln)
@@ -123,7 +115,31 @@ class Hauptfenster(QMainWindow):
         k_version.clicked.connect(lambda: update_ui.suchen(self, laut=True))
         v.addWidget(k_version)
         self._thema_knopf()
+        self._fusslogo()
         return s
+
+    def _programmkopf(self) -> QFrame:
+        """Karte oben in der Seitenleiste: Symbol der App, Name und eine Zeile darunter."""
+        k = QFrame()
+        k.setObjectName("prog")
+        z = QHBoxLayout(k)
+        z.setContentsMargins(10, 8, 10, 8)
+        z.setSpacing(10)
+        bild = QLabel()
+        bild.setPixmap(QPixmap(str(theme.ICON)).scaled(44, 44, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        bild.setFixedSize(44, 44)
+        z.addWidget(bild)
+        text = QVBoxLayout()
+        text.setSpacing(0)
+        text.addWidget(label("Visual Death\nDB Studio", "marke"))
+        text.addWidget(label("Daten mit KI", "sidebarUnter"))
+        z.addLayout(text, 1)
+        return k
+
+    def _fusslogo(self):
+        """Päffgen-Logo unten in der Seitenleiste, passend zum Thema (helle Schrift auf dunkel, blaue auf hell)."""
+        datei = "logo-hell.png" if self.thema == "dunkel" else "logo-blau.png"
+        self.fuss_logo.setPixmap(QPixmap(str(theme.BILDER / datei)).scaledToWidth(150, Qt.SmoothTransformation))
 
     def zeige(self, seite):
         self.stapel.setCurrentWidget(seite)
@@ -143,6 +159,7 @@ class Hauptfenster(QMainWindow):
         verbindungen.setze_einstellungen({"thema": self.thema})
         self._thema_setzen()
         self._thema_knopf()
+        self._fusslogo()
         for i in range(self.editor.tabs.count()):
             self.editor.tabs.widget(i).hervorhebung.neu_einfaerben()
 
@@ -179,6 +196,7 @@ class Hauptfenster(QMainWindow):
         arbeiter.starte(lauf, lambda d: self._verbunden(cfg, *d), self._nicht_verbunden)
 
     def _verbunden(self, cfg, t, version):
+        self.explorer.mitarbeit.beenden()
         self.nebenverbindungen_schliessen()
         if self.t:
             self.t.schliessen()
@@ -273,6 +291,7 @@ class Hauptfenster(QMainWindow):
         meldung(self, "Verbindung fehlgeschlagen", fehler, True)
 
     def trennen(self):
+        self.explorer.mitarbeit.beenden()
         self.nebenverbindungen_schliessen()
         if self.t:
             self.t.schliessen()
@@ -296,6 +315,7 @@ class Hauptfenster(QMainWindow):
         if self.t:
             self.t.abbrechen()
         arbeiter.warte_alle(3000)
+        self.explorer.mitarbeit.beenden()
         if self.t:
             self.t.schliessen()
         super().closeEvent(e)

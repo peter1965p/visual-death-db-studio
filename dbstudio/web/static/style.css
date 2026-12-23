@@ -41,7 +41,7 @@ code, .mono { font-family: "JetBrains Mono", "Fira Code", ui-monospace, monospac
 .nav-eintrag:hover { background: var(--aktiv); }
 .nav-eintrag.aktiv { background: var(--aktiv); color: var(--akzent); }
 .nav-eintrag:disabled { opacity: .4; cursor: default; }
-#verbindungskarte { margin-top: auto; border: 1px solid var(--rand); border-left: 4px solid var(--akzent); border-radius: 10px; padding: 10px 12px; background: var(--karte); }
+#verbindungskarte { margin-top: 12px; border: 1px solid var(--rand); border-left: 4px solid var(--akzent); border-radius: 10px; padding: 10px 12px; background: var(--karte); }
 #verbindungskarte b { display: block; }
 .fuss { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
 .fuss button { background: transparent; border: none; color: var(--gedimmt); padding: 5px 14px; text-align: left; cursor: pointer; border-radius: 8px; }
@@ -206,3 +206,12 @@ dialog textarea.ddl { min-height: 160px; font-family: ui-monospace, monospace; f
 .folge { margin: 4px 0; line-height: 1.4; }
 .folge.gefahr { color: var(--fehler, #e05252); font-weight: 600; }
 .folge.hinweis { color: var(--gedimmt); }
+
+/* Seitenleiste: Programmkarte oben, Päffgen-Logo unten */
+#sidebar .marke.prog { background: var(--karte); border: 1px solid var(--rand); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+#sidebar .marke.prog img { width: 44px; height: 44px; }
+.fusslogo { margin-top: auto; padding: 10px 0 4px; text-align: center; }
+.fusslogo img { width: 150px; }
+.fusslogo .logo-hell { display: none; }
+:root[data-theme="hell"] .fusslogo .logo-dunkel { display: none; }
+:root[data-theme="hell"] .fusslogo .logo-hell { display: inline; }

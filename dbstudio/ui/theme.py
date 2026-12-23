@@ -40,6 +40,7 @@ def stylesheet(t: dict) -> str:
     #titel {{ font-size: 21px; font-weight: 700; }}
     #marke {{ font-size: 17px; font-weight: 700; }}
     #karte {{ background: {t['karte']}; border: 1px solid {t['rand']}; border-radius: 12px; }}
+    #prog {{ background: {t['karte']}; border: 1px solid {t['rand']}; border-radius: 12px; }}
     #karteTitel {{ font-size: 14px; font-weight: 700; }}
     #pill {{ background: {t['ok_bg']}; color: {t['ok']}; border-radius: 13px; padding: 5px 14px; }}
     #pillWarn {{ background: {t['warn_bg']}; color: {t['warn']}; border-radius: 13px; padding: 5px 14px; }}

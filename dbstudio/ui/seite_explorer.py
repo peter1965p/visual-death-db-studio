@@ -6,10 +6,11 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QFileDialog, QHeaderView, QLineEdit, QMenu, QSpinBox, QSplitter, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from .. import austausch, verbindungen
+from .. import austausch, mitbearbeiter, verbindungen
 from . import arbeiter
 from .bausteine import Kopf, knopf, label, leiste, meldung, rueckfrage, tabelle, zeile
-from .raster import TabellenModell
+from .mitarbeit import Mitarbeit
+from .raster import TabellenModell, anzeige
 
 GRUPPEN = [("tabellen", "Tabellen"), ("views", "Views"), ("indizes", "Indizes"), ("funktionen", "Funktionen")]
 ROLLE = Qt.UserRole
@@ -62,6 +63,10 @@ class ExplorerSeite(QWidget):
         rv.addLayout(zeile(self.tab_titel, None, self.zurueck, self.seite_text, self.vor, self.groesse))
         rv.addWidget(self.filter)
         self.modell = TabellenModell(self)
+        self.mitarbeit = Mitarbeit(self)
+        self.mitarbeit.sperre_geaendert.connect(self._sperre)
+        self.modell.vor_aenderung = self.mitarbeit.aendern_erlaubt
+        rv.addWidget(self.mitarbeit)
         self.ansicht = tabelle()
         self.ansicht.setModel(self.modell)
         kopf = self.ansicht.horizontalHeader()
@@ -450,6 +455,12 @@ class ExplorerSeite(QWidget):
         ist_view = self.tabelle_name not in self.h.editor.tabellen
         self.modell.setze_tabelle(meta, erg.zeilen, nur_lesen=self.h.t.schreibschutz or ist_view)
         self.tab_titel.setText(f"{self.schema}.{self.tabelle_name}")
+        if ist_view:
+            self.mitarbeit.beenden()
+        else:
+            self.mitarbeit.oeffnen(self.h.t, self.h.cfg, self.schema, self.tabelle_name)
+        self.modell.gesperrt = self.mitarbeit.gesperrt
+        self._knoepfe()
         bis = offset + len(erg.zeilen)
         self.seite_text.setText(f"{offset + 1 if bis else 0}–{bis} von {gesamt:,}".replace(",", "."))
         self.zurueck.setEnabled(offset > 0)
@@ -470,21 +481,31 @@ class ExplorerSeite(QWidget):
         self.sortierung = f"{self.h.t.zitiere(self.modell.spalten[spalte])} {'DESC' if richtung == Qt.DescendingOrder else 'ASC'}"
         self._seite(0)
 
+    def _sperre(self, gesperrt):
+        self.modell.gesperrt = gesperrt
+        self._knoepfe()
+        if not gesperrt and self.mitarbeit.ziel == (self.schema, self.tabelle_name) and not self.modell.geaendert:
+            self._seite(self.offset)          # der andere ist fertig: den neuen Stand zeigen
+
     def _knoepfe(self, *_):
-        bearbeitbar = not self.modell.nur_lesen
+        if not self.modell.geaendert:
+            self.mitarbeit.ruhe()
+        bearbeitbar = not self.modell.nur_lesen and not self.modell.gesperrt
         self.k_neu.setEnabled(bearbeitbar)
         self.k_loeschen.setEnabled(bearbeitbar)
         self.k_uebernehmen.setEnabled(bearbeitbar and self.modell.geaendert)
         self.k_verwerfen.setEnabled(self.modell.geaendert)
 
     def _zeile_neu(self):
+        if not self.modell.darf_aendern():
+            return
         r = self.modell.zeile_neu()
         self.ansicht.scrollToBottom()
         self.ansicht.edit(self.modell.index(r, 0))
 
     def _zeilen_loeschen(self):
         reihen = sorted({i.row() for i in self.ansicht.selectionModel().selectedIndexes()})
-        if reihen:
+        if reihen and self.modell.darf_aendern():
             self.modell.zeilen_loeschen(reihen)
             self._knoepfe()
 
@@ -503,18 +524,34 @@ class ExplorerSeite(QWidget):
                 self, "Produktive Verbindung", f"{len(anweisungen)} Änderung(en) auf einer als produktiv markierten Verbindung schreiben?", "Schreiben"):
             return
 
+        if not self.mitarbeit.aendern_erlaubt():
+            return meldung(self, "Gerade gesperrt", f"{self.mitarbeit.namen(True)} bearbeitet diese Tabelle gerade.\n"
+                                                     "Deine Änderungen bleiben stehen.", True)
+        s, tab, spalten, pk, erwartet = self.schema, self.tabelle_name, list(self.modell.spalten), list(self.modell.pk), self.modell.erwartet()
+
         def lauf():
-            t.beginnen()
             try:
-                for sql, werte in anweisungen:
-                    t.abfrage(sql, werte)
-                t.bestaetigen()
-            except Exception:
-                t.zuruecknehmen()
-                raise
-            return len(anweisungen)
-        arbeiter.starte(lauf, lambda n: (self.status.setText(f"{n} Änderung(en) übernommen."), self._seite(self.offset)),
+                return mitbearbeiter.speichern(t, s, tab, spalten, pk, erwartet, anweisungen)
+            except mitbearbeiter.Ueberholt as u:
+                return u.konflikte
+        arbeiter.starte(lauf, self._gespeichert,
                         lambda f: meldung(self, "Nicht übernommen", f"Die Datenbank hat abgelehnt, nichts wurde geändert:\n{f}", True))
+
+    def _gespeichert(self, ergebnis):
+        if not isinstance(ergebnis, list):
+            self.status.setText(f"{ergebnis} Änderung(en) übernommen.")
+            return self._seite(self.offset)
+        zeilen = []
+        for k in ergebnis[:8]:
+            wo = ", ".join(anzeige(w) for w in k.schluessel)
+            zeilen.append(f"• Zeile {wo}: wurde inzwischen gelöscht" if not k.spalte else
+                          f"• Zeile {wo}, {k.spalte}: war „{anzeige(k.vorher)[:60]}“, ist jetzt „{anzeige(k.jetzt)[:60]}“")
+        if len(ergebnis) > 8:
+            zeilen.append(f"• … und {len(ergebnis) - 8} weitere")
+        text = ("Jemand anders hat die Daten inzwischen geändert. Es wurde nichts überschrieben.\n\n" + "\n".join(zeilen)
+                + "\n\nNeu laden? Deine Änderungen werden dabei verworfen.")
+        if rueckfrage(self, "Nicht übernommen", text, "Neu laden"):
+            self._seite(self.offset)
 
     def _als_sql(self):
         if self.tabelle_name:

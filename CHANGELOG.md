@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.1 – 2026-12-23
+
+- **Neues Symbol:** Datenbank mit SQL-Eingabe im einheitlichen Visual-Death-Look (Programm, Fenster, Windows-Paket, Web).
+- **Seitenleiste wie in den anderen Visual-Death-Apps:** oben die Programmkarte mit Symbol und Name, unten das Päffgen-Logo (passend zu hellem und dunklem Design).
+
+## 0.8.0 – 2026-12-07
+
+- **Gemeinsames Arbeiten:** Über dem Datenraster steht, wer die Tabelle auch offen hat. Bearbeitet jemand, ist sie für
+  die anderen gesperrt (oder nur markiert, unter Einstellungen wählbar). Nach 10 Minuten ohne Eingabe wird sie frei.
+  Erkennung für PostgreSQL, MySQL/MariaDB, SQL Server und SQLite.
+- **Nichts wird mehr still überschrieben:** Vor dem Speichern wird geprüft, ob sich die Werte inzwischen geändert haben.
+
 ## 0.7.0 – 2026-12-05
 
 - **Selbst-Update:** sucht beim Start (und per Knopf „⟳ Version“) nach einem neuen Release und spielt es nach Zustimmung

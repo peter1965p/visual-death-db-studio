@@ -94,6 +94,19 @@ class TabellenModell(ErgebnisModell):
         self.geloescht: set[int] = set()
         self.neu_ab = 0         # Index, ab dem Zeilen neu sind
         self.nur_lesen = True
+        self.gesperrt = False       # jemand anders bearbeitet die Tabelle
+        self.vor_aenderung = None   # holt die Bearbeitungssperre; False lehnt die Änderung ab
+
+    def darf_aendern(self) -> bool:
+        return not self.gesperrt and (self.vor_aenderung is None or self.vor_aenderung())
+
+    def erwartet(self) -> list[tuple]:
+        """Was vor dem Schreiben unverändert sein muss: (Zeile, Spalten, wird_geändert)."""
+        alle = list(range(len(self.spalten)))
+        liste = [(self.zeilen[r], alle, False) for r in sorted(self.geloescht)]
+        for r in sorted({r for r, _ in self.aenderungen if r < self.neu_ab and r not in self.geloescht}):
+            liste.append((self.zeilen[r], sorted(c for rr, c in self.aenderungen if rr == r), True))
+        return liste
 
     def setze_tabelle(self, meta, zeilen, nur_lesen: bool):
         self.meta = list(meta)
@@ -112,7 +125,7 @@ class TabellenModell(ErgebnisModell):
 
     def flags(self, index):
         f = super().flags(index)
-        if not self.nur_lesen and index.row() not in self.geloescht:
+        if not self.nur_lesen and not self.gesperrt and index.row() not in self.geloescht:
             f |= Qt.ItemIsEditable
         return f
 
@@ -123,6 +136,8 @@ class TabellenModell(ErgebnisModell):
         neu = None if wert == NULL_TEXT else _umwandeln(wert, self.meta[c].generisch) if self.meta else wert
         if anzeige(self.zeilen[r][c]) == anzeige(neu):
             self.aenderungen.pop((r, c), None)
+        elif not self.darf_aendern():
+            return False
         else:
             self.aenderungen[(r, c)] = neu
         self.dataChanged.emit(index, index)

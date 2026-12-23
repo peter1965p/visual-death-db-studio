@@ -90,7 +90,7 @@ def _oeffne_mysql(tmp_path):
     if not pw:
         pytest.skip("Kein Passwort für die MySQL-Test-DB")
     try:
-        t = treiber.oeffne({"art": "mysql", "host": MY_HOST, "port": 3306, "datenbank": TEST_DB,
+        t = treiber.oeffne({"art": "mysql", "host": MY_HOST, "port": int(os.environ.get("DBSTUDIO_TEST_MY_PORT", 3306)), "datenbank": TEST_DB,
                             "benutzer": "dbstudio", "sslmode": "require"}, pw)
     except treiber.DBFehler as e:
         pytest.skip(f"MySQL-Test-DB nicht erreichbar: {e}")
