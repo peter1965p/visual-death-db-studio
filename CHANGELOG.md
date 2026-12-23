@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2 – 2026-12-23
+
+- Programmkarte in der Seitenleiste zeigt nur noch „DB Studio“ (ohne die Zeile „Visual Death“).
+
 ## 0.8.1 – 2026-12-23
 
 - **Neues Symbol:** Datenbank mit SQL-Eingabe im einheitlichen Visual-Death-Look (Programm, Fenster, Windows-Paket, Web).

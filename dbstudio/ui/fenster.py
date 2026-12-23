@@ -131,7 +131,7 @@ class Hauptfenster(QMainWindow):
         z.addWidget(bild)
         text = QVBoxLayout()
         text.setSpacing(0)
-        text.addWidget(label("Visual Death\nDB Studio", "marke"))
+        text.addWidget(label("DB Studio", "marke"))
         text.addWidget(label("Daten mit KI", "sidebarUnter"))
         z.addLayout(text, 1)
         return k

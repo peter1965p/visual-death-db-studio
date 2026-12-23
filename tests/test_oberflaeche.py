@@ -252,7 +252,7 @@ def test_name_in_der_seitenleiste_wird_nicht_abgeschnitten(qtbot):
     f.show()
     qtbot.wait(50)
     marke = f.findChild(QLabel, "marke")
-    assert marke.text() == "Visual Death\nDB Studio" and marke.width() >= marke.sizeHint().width()
+    assert marke.text() == "DB Studio" and marke.width() >= marke.sizeHint().width()
 
 
 def test_zwei_fenster_sperren_und_nicht_ueberschreiben(qtbot, fenster, monkeypatch):
